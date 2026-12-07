@@ -1,4 +1,5 @@
 import os
+import uuid
 from pathlib import Path
 
 from flask import (
@@ -13,13 +14,21 @@ from flask import (
 )
 from flask_login import current_user, login_required
 from sqlalchemy.exc import SQLAlchemyError
+from werkzeug.utils import secure_filename
 
-from app.admin_panel.views import secure_image_name
 from app.extensions import db, limiter
 from app.forms import PaymentForm
 from app.models import Order, Payment
 
 payment_bp = Blueprint("payments", __name__, url_prefix="/payments")
+
+
+def _generate_receipt_filename(file_data):
+    original_name = secure_filename(file_data.filename or "")
+    extension = os.path.splitext(original_name)[1].lower()
+    if extension not in {".jpg", ".jpeg", ".png", ".webp"}:
+        extension = ".jpg"
+    return f"{uuid.uuid4().hex}{extension}"
 
 
 @payment_bp.route("/submit-payment/<int:order_id>", methods=["GET", "POST"])
@@ -59,7 +68,7 @@ def submit_payment(order_id):
         ).first()
 
         if duplicate_tracking:
-            flash("This tracking number has already been submitted.", "danger")
+            flash("This transaction reference number has already been submitted.", "danger")
             return render_template(
                 "payments/submit_payment.html",
                 form=form,
@@ -67,7 +76,7 @@ def submit_payment(order_id):
             )
 
         image = form.receipt_image.data
-        filename = secure_image_name("", image)
+        filename = _generate_receipt_filename(image)
 
         upload_folder = Path(current_app.instance_path) / "receipts"
         upload_folder.mkdir(parents=True, exist_ok=True)
@@ -92,9 +101,10 @@ def submit_payment(order_id):
 
         try:
             user_order.status = "pending_review"
+            user_order.payment_status = "pending_review"
             db.session.add(payment)
             db.session.commit()
-            flash("Payment receipt submitted successfully.", "success")
+            flash("Payment receipt submitted successfully and is now under review.", "success")
         except SQLAlchemyError:
             db.session.rollback()
             image_path.unlink(missing_ok=True)
