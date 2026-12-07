@@ -4,10 +4,11 @@ from decimal import Decimal
 from flask import Blueprint, current_app, flash, redirect, render_template, url_for
 from flask_login import current_user, login_required
 from sqlalchemy.exc import SQLAlchemyError
+from sqlalchemy.orm import joinedload
 
 from app.extensions import db
 from app.forms import CheckoutForm
-from app.models import Cart, Order, OrderItem, Product
+from app.models import Cart, CartItem, Order, OrderItem, Product
 
 checkout_bp = Blueprint(
     "checkout",
@@ -25,7 +26,11 @@ def generate_order_number():
 def checkout():
     form = CheckoutForm()
 
-    user_cart = Cart.query.filter_by(user_id=current_user.id).first()
+    user_cart = (
+        Cart.query.options(joinedload(Cart.items).joinedload(CartItem.product))
+        .filter_by(user_id=current_user.id)
+        .first()
+    )
 
     if user_cart is None or not user_cart.items:
         flash("Your cart is empty.", "warning")
@@ -55,7 +60,11 @@ def checkout():
 def place_order():
     form = CheckoutForm()
 
-    user_cart = Cart.query.filter_by(user_id=current_user.id).first()
+    user_cart = (
+        Cart.query.options(joinedload(Cart.items).joinedload(CartItem.product))
+        .filter_by(user_id=current_user.id)
+        .first()
+    )
 
     if user_cart is None or not user_cart.items:
         flash("Your cart is empty.", "warning")
@@ -79,8 +88,6 @@ def place_order():
         shipping_address = form.shipping_address.data.strip()
 
         try:
-            # Recheck products and stock before creating the order.
-            # Lock product rows in a consistent order where supported.
             products_by_item = {}
 
             for item in sorted(
@@ -102,15 +109,13 @@ def place_order():
                 ):
                     db.session.rollback()
                     flash(
-                        "A product in your cart is unavailable "
-                        "or has insufficient stock.",
+                        "A product in your cart is unavailable or has insufficient stock.",
                         "danger",
                     )
                     return redirect(url_for("cart.all_cart"))
 
                 products_by_item[item.id] = product
 
-            # Recalculate subtotal using current database prices.
             subtotal = sum(
                 (
                     products_by_item[item.id].price * item.quantity
@@ -123,11 +128,10 @@ def place_order():
             discount_amount = Decimal("0.00")
             total_amount = subtotal + shipping_cost - discount_amount
 
-            # Create the order.
             order = Order(
                 order_number=generate_order_number(),
                 user_id=current_user.id,
-                status="pending_review",
+                status="awaiting_payment",
                 payment_status="unpaid",
                 subtotal=subtotal,
                 shipping_cost=shipping_cost,
@@ -142,7 +146,6 @@ def place_order():
             db.session.add(order)
             db.session.flush()
 
-            # Create order items and decrease product stock.
             for item in cart_items:
                 product = products_by_item[item.id]
 
@@ -158,7 +161,6 @@ def place_order():
                 db.session.add(order_item)
                 product.stock -= item.quantity
 
-            # Remove purchased items from the cart.
             for item in cart_items:
                 db.session.delete(item)
 
@@ -173,8 +175,8 @@ def place_order():
             )
             return redirect(url_for("checkout.checkout"))
 
-        flash("Your order has been placed and is now pending review.", "success")
-        return redirect(url_for("orders.order_detail", order_id=order.id))
+        flash("Your order has been placed. Please complete your payment.", "success")
+        return redirect(url_for("payments.submit_payment", order_id=order.id))
 
     return render_template(
         "checkout/checkout.html",
