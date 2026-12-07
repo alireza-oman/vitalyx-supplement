@@ -45,7 +45,7 @@ def create_app():
     @app.errorhandler(500)
     def internal_server_error(error):
         db.session.rollback()
-        return render_template("errors/502.html"), 500
+        return render_template("errors/500.html"), 500
 
     @app.errorhandler(502)
     def bad_gateway(error):
