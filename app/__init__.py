@@ -1,6 +1,8 @@
 import os
+
 from flask import Flask, render_template
 from flask_login import current_user
+from sqlalchemy import func
 
 from app.admin_panel.views import (
     CategoryAdminView,
@@ -33,17 +35,20 @@ from app.routes import (
 
 @login_manager.user_loader
 def load_user(user_id):
-    return db.session.get(User, int(user_id))
+    try:
+        return db.session.get(User, int(user_id))
+    except (TypeError, ValueError):
+        return None
 
 
 def create_app():
     app = Flask(__name__)
 
-    # Load application configuration
     config_name = os.environ.get("APP_ENV", "development")
-    app.config.from_object(config_options.get(config_name, DevConfig))
+    config_cls = config_options.get(config_name, DevConfig)
+    app.config.from_object(config_cls)
+    config_cls.init_app(app)
 
-    # Register error handlers
     @app.errorhandler(404)
     def page_not_found(error):
         return render_template("errors/404.html"), 404
@@ -61,21 +66,14 @@ def create_app():
     def bad_gateway(error):
         return render_template("errors/502.html"), 502
 
-    # Initialize extensions
     db.init_app(app)
     migrate.init_app(app, db)
     login_manager.init_app(app)
     limiter.init_app(app)
     csrf.init_app(app)
 
-    # Initialize Flask-Admin
     admin.init_app(app)
 
-    with app.app_context():
-        from app import models  # Ensure all models (User, Category, Product, ...) are imported
-        db.create_all()
-
-    # Prevent duplicate admin views from being registered
     if len(admin._views) <= 1:
         admin.add_view(ProductAdminView(Product, db.session, name="Products"))
         admin.add_view(CategoryAdminView(Category, db.session, name="Categories"))
@@ -83,7 +81,6 @@ def create_app():
         admin.add_view(OrderAdminView(Order, db.session, name="Orders"))
         admin.add_view(PaymentAdminView(Payment, db.session, name="Payments"))
 
-    # Register application blueprints
     app.register_blueprint(auth_bp)
     app.register_blueprint(main_bp)
     app.register_blueprint(cart_bp)
@@ -96,10 +93,13 @@ def create_app():
         cart_count = 0
 
         if current_user.is_authenticated:
-            user_cart = Cart.query.filter_by(user_id=current_user.id).first()
-
-            if user_cart:
-                cart_count = sum(item.quantity for item in user_cart.items)
+            total = (
+                db.session.query(func.coalesce(func.sum(CartItem.quantity), 0))
+                .join(Cart, CartItem.cart_id == Cart.id)
+                .filter(Cart.user_id == current_user.id)
+                .scalar()
+            )
+            cart_count = int(total or 0)
 
         return {"cart_count": cart_count}
 
