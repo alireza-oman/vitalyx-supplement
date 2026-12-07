@@ -3,9 +3,14 @@ from wtforms import BooleanField, EmailField, PasswordField, StringField, Submit
 from wtforms.validators import DataRequired, Email, EqualTo, Length
 
 
+def _strip_filter(value):
+    return value.strip() if isinstance(value, str) else value
+
+
 class SignupForm(FlaskForm):
     username = StringField(
         "Username",
+        filters=[_strip_filter],
         validators=[
             DataRequired(message="Please enter a username."),
             Length(
@@ -18,6 +23,7 @@ class SignupForm(FlaskForm):
 
     email = EmailField(
         "Email",
+        filters=[_strip_filter],
         validators=[
             DataRequired(message="Please enter an email address."),
             Email(message="Please enter a valid email address."),
@@ -51,6 +57,7 @@ class SignupForm(FlaskForm):
 class LoginForm(FlaskForm):
     email = EmailField(
         "Email",
+        filters=[_strip_filter],
         validators=[
             DataRequired(message="Please enter your email address."),
             Email(message="Please enter a valid email address."),
