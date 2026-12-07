@@ -16,7 +16,6 @@
 <main class="od-page">
     <div class="od-container">
 
-        <!-- Breadcrumb -->
         <nav class="od-breadcrumbs" aria-label="Breadcrumb">
             <a href="{{ url_for('main.home') }}">Home</a>
             <span aria-hidden="true">/</span>
@@ -25,7 +24,6 @@
             <span class="od-breadcrumb-current">Order #{{ user_order.id }}</span>
         </nav>
 
-        <!-- Page Header -->
         <header class="od-header">
             <div class="od-header-copy">
                 <span class="od-eyebrow">
@@ -37,7 +35,7 @@
 
                 <p>
                     Track your order, review the items, and check
-                    the latest status.
+                    the latest payment and delivery status.
                 </p>
             </div>
 
@@ -52,10 +50,8 @@
 
         <div class="od-layout">
 
-            <!-- Main Column -->
             <div class="od-main-column">
 
-                <!-- Order Status -->
                 <section class="od-card od-status-card">
 
                     <div class="od-section-heading">
@@ -66,13 +62,13 @@
                             <h2>Current status</h2>
                         </div>
 
-                        {% if user_order.status in ["pending_review", "pending"] %}
+                        {% if user_order.status == "awaiting_payment" %}
                             <span class="od-badge od-badge--pending">
-                                Pending Review
+                                Awaiting Payment
                             </span>
-                        {% elif user_order.status == "awaiting_payment" %}
-                            <span class="od-badge od-badge--approved">
-                                Approved
+                        {% elif user_order.status in ["pending_review", "pending"] %}
+                            <span class="od-badge od-badge--pending">
+                                Payment Under Review
                             </span>
                         {% elif user_order.status == "processing" %}
                             <span class="od-badge od-badge--processing">
@@ -100,7 +96,7 @@
                     <div class="od-status-content">
 
                         <div class="od-status-icon
-                            {% if user_order.status in ['pending_review', 'pending'] %}
+                            {% if user_order.status in ['awaiting_payment', 'pending_review', 'pending'] %}
                                 od-status-icon--pending
                             {% elif user_order.status == 'rejected' %}
                                 od-status-icon--rejected
@@ -108,7 +104,7 @@
                                 od-status-icon--success
                             {% endif %}
                         ">
-                            {% if user_order.status in ["pending_review", "pending"] %}
+                            {% if user_order.status in ["awaiting_payment", "pending_review", "pending"] %}
                                 <svg viewBox="0 0 24 24"
                                      fill="none"
                                      stroke="currentColor"
@@ -148,26 +144,25 @@
 
                         <div class="od-status-copy">
 
-                            {% if user_order.status in ["pending_review", "pending"] %}
-                                <h3>Your order is being reviewed</h3>
+                            {% if user_order.status == "awaiting_payment" %}
+                                <h3>Complete your payment</h3>
                                 <p>
-                                    Your order has been submitted successfully.
-                                    Our team will review it before payment
-                                    becomes available.
+                                    Your order has been reserved. Please transfer the total amount
+                                    and upload your bank receipt so we can start preparing your items.
                                 </p>
 
-                            {% elif user_order.status == "awaiting_payment" %}
-                                <h3>Your order has been approved</h3>
+                            {% elif user_order.status in ["pending_review", "pending"] %}
+                                <h3>Verifying your payment</h3>
                                 <p>
-                                    Your order is approved and ready for
-                                    the payment stage.
+                                    We have received your payment receipt and our team is currently
+                                    verifying the transaction.
                                 </p>
 
                             {% elif user_order.status == "processing" %}
                                 <h3>Your order is being prepared</h3>
                                 <p>
                                     Payment has been confirmed. Your order
-                                    is now being prepared for shipment.
+                                    is now being packed for shipment.
                                 </p>
 
                             {% elif user_order.status == "shipped" %}
@@ -184,9 +179,9 @@
                                 </p>
 
                             {% elif user_order.status == "rejected" %}
-                                <h3>Your order was not approved</h3>
+                                <h3>Your order was cancelled or rejected</h3>
                                 <p>
-                                    The order could not be approved and reserved stock was restored.
+                                    This order could not be fulfilled and reserved stock has been restored.
                                 </p>
 
                             {% else %}
@@ -201,7 +196,6 @@
                         </div>
                     </div>
 
-                    <!-- Payment Status -->
                     <div class="od-payment-status">
                         <div class="od-payment-status-icon">
                             <svg viewBox="0 0 24 24"
@@ -220,8 +214,8 @@
                             <span>Payment status</span>
                             <strong>
                                 {% if user_order.payment_status == "paid" %}
-                                    Paid
-                                {% elif has_pending_receipt %}
+                                    Paid &amp; Verified
+                                {% elif user_order.payment_status == "pending_review" or has_pending_receipt %}
                                     Receipt Under Review
                                 {% elif user_order.payment_status == "failed" or has_rejected_receipt %}
                                     Payment Rejected — Action Required
@@ -242,19 +236,18 @@
                         "></span>
                     </div>
 
-                    <!-- Payment Action -->
-                    {% if user_order.status == "awaiting_payment" and user_order.payment_status == "unpaid" %}
+                    {% if user_order.status == "awaiting_payment" and user_order.payment_status != "paid" %}
                         {% if has_pending_receipt %}
                             <div class="od-payment-notice">
-                                Your payment receipt has been submitted and is currently waiting for admin verification.
+                                Your payment receipt has been submitted and is currently waiting for verification.
                             </div>
                         {% else %}
                             <div class="od-payment-action">
                                 <p>
                                     {% if has_rejected_receipt %}
-                                        Your previous payment receipt was not approved. Please submit a valid receipt to continue.
+                                        Your previous payment receipt was rejected. Please submit a valid receipt to proceed with your order.
                                     {% else %}
-                                        Your order and delivery information have been approved. Complete the payment to continue.
+                                        Complete your payment transfer and upload your receipt to confirm this order.
                                     {% endif %}
                                 </p>
 
@@ -262,7 +255,7 @@
                                     class="od-primary-button"
                                     href="{{ url_for('payments.submit_payment', order_id=user_order.id) }}"
                                 >
-                                    Continue to Payment
+                                    Complete Payment Now
 
                                     <svg viewBox="0 0 24 24"
                                          fill="none"
@@ -281,7 +274,55 @@
 
                 </section>
 
-                <!-- Order Items -->
+                {% if user_order.payments %}
+                <section class="od-card">
+                    <div class="od-section-heading">
+                        <div>
+                            <span class="od-section-kicker">
+                                PAYMENT HISTORY
+                            </span>
+                            <h2>Submitted receipts</h2>
+                        </div>
+                        <span class="od-item-count">
+                            {{ user_order.payments|length }}
+                        </span>
+                    </div>
+
+                    <div class="od-items-list">
+                        {% for payment in user_order.payments | sort(attribute='created_at', reverse=True) %}
+                            <article class="od-item" style="justify-content: space-between; flex-wrap: wrap;">
+                                <div class="od-item-info">
+                                    <h3>Ref: {{ payment.tracking_number }}</h3>
+                                    <p class="od-item-unit-price">
+                                        ${{ "{:,.2f}".format(payment.amount) }}
+                                        <span>• {{ payment.created_at.strftime("%b %d, %Y %H:%M") }}</span>
+                                    </p>
+                                    <a
+                                        href="{{ url_for('payments.view_receipt', filename=payment.receipt_image) }}"
+                                        target="_blank"
+                                        rel="noopener noreferrer"
+                                        class="view-order-btn"
+                                        style="font-size: 13px;"
+                                    >
+                                        View Uploaded Receipt &rarr;
+                                    </a>
+                                </div>
+
+                                <div>
+                                    {% if payment.status == "approved" %}
+                                        <span class="od-badge od-badge--delivered">Approved</span>
+                                    {% elif payment.status == "rejected" %}
+                                        <span class="od-badge od-badge--rejected">Rejected</span>
+                                    {% else %}
+                                        <span class="od-badge od-badge--pending">Pending Review</span>
+                                    {% endif %}
+                                </div>
+                            </article>
+                        {% endfor %}
+                    </div>
+                </section>
+                {% endif %}
+
                 <section class="od-card od-items-card">
 
                     <div class="od-section-heading">
@@ -349,7 +390,6 @@
 
                 </section>
 
-                <!-- Delivery Information -->
                 <section class="od-card od-delivery-card">
 
                     <div class="od-section-heading">
@@ -402,7 +442,6 @@
 
             </div>
 
-            <!-- Summary Column -->
             <aside class="od-sidebar">
 
                 <section class="od-card od-summary-card">
@@ -480,7 +519,6 @@
 
         </div>
 
-        <!-- Back Link -->
         <div class="od-footer-actions">
             <a
                 class="od-back-link"
@@ -503,5 +541,4 @@
 
     </div>
 </main>
-
 {% endblock %}
