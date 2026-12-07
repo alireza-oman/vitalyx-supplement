@@ -91,7 +91,7 @@
                         </span>
 
                         <div style="display: flex; align-items: center; gap: 16px;">
-                            {% if order.status == "awaiting_payment" and order.payment_status == "unpaid" and not has_pending_receipt %}
+                            {% if order.status == "awaiting_payment" and order.payment_status != "paid" and not has_pending_receipt %}
                                 <a
                                     href="{{ url_for('payments.submit_payment', order_id=order.id) }}"
                                     class="view-order-btn"
