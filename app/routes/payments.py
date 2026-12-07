@@ -15,7 +15,7 @@ from flask_login import current_user, login_required
 from sqlalchemy.exc import SQLAlchemyError
 
 from app.admin_panel.views import secure_image_name
-from app.extensions import db
+from app.extensions import db, limiter
 from app.forms import PaymentForm
 from app.models import Order, Payment
 
@@ -24,10 +24,10 @@ payment_bp = Blueprint("payments", __name__, url_prefix="/payments")
 
 @payment_bp.route("/submit-payment/<int:order_id>", methods=["GET", "POST"])
 @login_required
+@limiter.limit("10 per minute")
 def submit_payment(order_id):
     form = PaymentForm()
 
-    # Verify order ownership
     user_order = Order.query.filter_by(
         id=order_id,
         user_id=current_user.id,
@@ -37,12 +37,10 @@ def submit_payment(order_id):
         flash("Order does not exist.", "danger")
         return redirect(url_for("orders.my_orders"))
 
-    # Verify order status and payment status
     if user_order.status != "awaiting_payment" or user_order.payment_status == "paid":
         flash("This order is not awaiting payment.", "warning")
         return redirect(url_for("orders.order_detail", order_id=order_id))
 
-    # Prevent duplicate receipt submissions while a payment is pending review
     pending_payment = Payment.query.filter_by(
         order_id=user_order.id,
         status="pending",
@@ -54,18 +52,28 @@ def submit_payment(order_id):
 
     if form.validate_on_submit():
         tracking_number = form.tracking_number.data.strip()
-        image = form.receipt_image.data
 
-        # Generate a safe random filename
+        duplicate_tracking = Payment.query.filter(
+            Payment.tracking_number == tracking_number,
+            Payment.status != "rejected",
+        ).first()
+
+        if duplicate_tracking:
+            flash("This tracking number has already been submitted.", "danger")
+            return render_template(
+                "payments/submit_payment.html",
+                form=form,
+                order=user_order,
+            )
+
+        image = form.receipt_image.data
         filename = secure_image_name("", image)
 
-        # Ensure the receipts upload directory exists
         upload_folder = Path(current_app.instance_path) / "receipts"
         upload_folder.mkdir(parents=True, exist_ok=True)
 
         image_path = upload_folder / filename
 
-        # Save the uploaded receipt image
         try:
             image.save(image_path)
         except OSError:
@@ -73,7 +81,6 @@ def submit_payment(order_id):
             flash("Could not save the receipt image. Please try again.", "danger")
             return redirect(url_for("orders.order_detail", order_id=order_id))
 
-        # Create the payment record
         payment = Payment(
             order_id=user_order.id,
             amount=user_order.total_amount,
@@ -83,8 +90,8 @@ def submit_payment(order_id):
             status="pending",
         )
 
-        # Save payment record to database
         try:
+            user_order.status = "pending_review"
             db.session.add(payment)
             db.session.commit()
             flash("Payment receipt submitted successfully.", "success")
@@ -106,10 +113,11 @@ def submit_payment(order_id):
 @payment_bp.route("/receipts/<path:filename>")
 @login_required
 def view_receipt(filename):
-    if not current_user.is_admin:
+    safe_filename = os.path.basename(filename)
+    payment = Payment.query.filter_by(receipt_image=safe_filename).first_or_404()
+
+    if not current_user.is_admin and payment.order.user_id != current_user.id:
         abort(403)
 
-    safe_filename = os.path.basename(filename)
     upload_folder = Path(current_app.instance_path) / "receipts"
-
     return send_from_directory(upload_folder, safe_filename)
