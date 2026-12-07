@@ -21,7 +21,6 @@
 
         <div class="checkout-layout">
 
-            <!-- Delivery Information -->
             <section class="checkout-card">
                 <h2>Delivery Information</h2>
 
@@ -33,6 +32,7 @@
                     method="POST"
                     action="{{ url_for('checkout.place_order') }}"
                     class="checkout-form"
+                    id="checkoutForm"
                     novalidate
                 >
                     {{ form.hidden_tag() }}
@@ -112,16 +112,16 @@
 
                     {{ form.submit(
                         class="checkout-submit",
-                        value="Place Order"
+                        id="checkoutSubmitBtn",
+                        value="Place Order & Continue to Payment"
                     ) }}
 
                     <p class="checkout-summary-note">
-                        Once placed, our team will quickly verify your order details and unlock the payment step.
+                        You will be redirected to the payment page immediately after placing your order.
                     </p>
                 </form>
             </section>
 
-            <!-- Order Summary -->
             <aside class="checkout-card">
                 <h2>Order Summary</h2>
 
@@ -192,7 +192,7 @@
                 </div>
 
                 <p class="checkout-summary-note">
-                    Stock is reserved upon placing your order. Payment is completed after order verification.
+                    Stock is reserved upon placing your order. Complete payment on the next step to confirm fulfillment.
                 </p>
 
                 <a
@@ -206,4 +206,13 @@
         </div>
     </div>
 </main>
+
+<script>
+document.getElementById('checkoutForm').addEventListener('submit', function() {
+    const btn = document.getElementById('checkoutSubmitBtn');
+    btn.value = 'Processing Order...';
+    btn.style.opacity = '0.7';
+    btn.style.pointerEvents = 'none';
+});
+</script>
 {% endblock %}
