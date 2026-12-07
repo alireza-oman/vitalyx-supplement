@@ -1,12 +1,19 @@
 from datetime import datetime, timezone
 
-from sqlalchemy import Numeric
+from sqlalchemy import CheckConstraint, Numeric
 
 from app.extensions import db
 
 
 class Order(db.Model):
     __tablename__ = "orders"
+
+    __table_args__ = (
+        CheckConstraint("subtotal >= 0", name="ck_order_subtotal_non_negative"),
+        CheckConstraint("shipping_cost >= 0", name="ck_order_shipping_cost_non_negative"),
+        CheckConstraint("discount_amount >= 0", name="ck_order_discount_amount_non_negative"),
+        CheckConstraint("total_amount >= 0", name="ck_order_total_amount_non_negative"),
+    )
 
     id = db.Column(db.Integer, primary_key=True)
 
@@ -27,8 +34,8 @@ class Order(db.Model):
     status = db.Column(
         db.String(32),
         nullable=False,
-        default="pending_review",
-        server_default="pending_review",
+        default="awaiting_payment",
+        server_default="awaiting_payment",
         index=True,
     )
 
@@ -73,6 +80,12 @@ class Order(db.Model):
 
     items = db.relationship(
         "OrderItem",
+        back_populates="order",
+        cascade="all, delete-orphan",
+    )
+
+    payments = db.relationship(
+        "Payment",
         back_populates="order",
         cascade="all, delete-orphan",
     )
