@@ -10,7 +10,7 @@ class Cart(db.Model):
 
     user_id = db.Column(
         db.Integer,
-        db.ForeignKey("user.id"),
+        db.ForeignKey("user.id", ondelete="CASCADE"),
         nullable=False,
         unique=True,
         index=True,
@@ -20,6 +20,11 @@ class Cart(db.Model):
         db.DateTime(timezone=True),
         default=lambda: datetime.now(timezone.utc),
         nullable=False,
+    )
+
+    user = db.relationship(
+        "User",
+        back_populates="cart",
     )
 
     items = db.relationship(
