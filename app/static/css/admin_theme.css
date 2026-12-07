@@ -1,8 +1,4 @@
-/* ========================================================
-   VITALYX ADMIN — THEME SYSTEM (LIGHT & DARK)
-   ======================================================== */
 :root {
-    /* Light Theme (White & Purple) */
     --adm-bg: #F8F9FD;
     --adm-surface: #FFFFFF;
     --adm-surface-alt: #F1F3F9;
@@ -16,7 +12,6 @@
 }
 
 [data-theme="dark"] {
-    /* Dark Theme (Black & Neon Purple) */
     --adm-bg: #0B0B10;
     --adm-surface: #13131B;
     --adm-surface-alt: #1C1C26;
@@ -39,9 +34,18 @@ body {
     color: var(--adm-text) !important;
 }
 
-/* ========================================================
-   NAVBAR & HEADER
-   ======================================================== */
+h1, h2, h3, h4, h5, h6, label, .control-label {
+    color: var(--adm-text) !important;
+}
+
+a {
+    color: var(--adm-primary);
+}
+
+a:hover {
+    color: var(--adm-primary-hover);
+}
+
 .navbar-default {
     background-color: var(--adm-surface) !important;
     border-bottom: 1px solid var(--adm-border) !important;
@@ -69,9 +73,22 @@ body {
 }
 
 .navbar-default .navbar-nav > li > a:hover,
-.navbar-default .navbar-nav > .active > a {
+.navbar-default .navbar-nav > .active > a,
+.navbar-default .navbar-nav > .open > a {
     color: var(--adm-primary) !important;
     background-color: var(--adm-primary-glow) !important;
+}
+
+.navbar-default .navbar-toggle {
+    border-color: var(--adm-border) !important;
+}
+
+.navbar-default .navbar-toggle .icon-bar {
+    background-color: var(--adm-text) !important;
+}
+
+.navbar-default .navbar-collapse {
+    border-color: var(--adm-border) !important;
 }
 
 .admin-top-actions {
@@ -113,9 +130,96 @@ body {
     gap: 5px !important;
 }
 
-/* ========================================================
-   TABLES & DATA GRID
-   ======================================================== */
+.nav-tabs {
+    border-bottom: 1px solid var(--adm-border) !important;
+    margin-bottom: 20px !important;
+}
+
+.nav-tabs > li > a {
+    color: var(--adm-text-muted) !important;
+    font-weight: 600 !important;
+    border-radius: 8px 8px 0 0 !important;
+    border: 1px solid transparent !important;
+}
+
+.nav-tabs > li > a:hover {
+    background-color: var(--adm-surface-alt) !important;
+    border-color: var(--adm-border) var(--adm-border) transparent !important;
+    color: var(--adm-text) !important;
+}
+
+.nav-tabs > li.active > a,
+.nav-tabs > li.active > a:hover,
+.nav-tabs > li.active > a:focus {
+    background-color: var(--adm-surface) !important;
+    border: 1px solid var(--adm-border) !important;
+    border-bottom-color: var(--adm-surface) !important;
+    color: var(--adm-primary) !important;
+}
+
+.dropdown-menu {
+    background-color: var(--adm-surface) !important;
+    border: 1px solid var(--adm-border) !important;
+    border-radius: 10px !important;
+    box-shadow: var(--adm-card-shadow) !important;
+}
+
+.dropdown-menu > li > a {
+    color: var(--adm-text) !important;
+    padding: 8px 16px !important;
+}
+
+.dropdown-menu > li > a:hover {
+    background-color: var(--adm-primary-glow) !important;
+    color: var(--adm-primary) !important;
+}
+
+.modal-content {
+    background-color: var(--adm-surface) !important;
+    border: 1px solid var(--adm-border) !important;
+    border-radius: 14px !important;
+    color: var(--adm-text) !important;
+}
+
+.modal-header,
+.modal-footer {
+    border-color: var(--adm-border) !important;
+}
+
+.close {
+    color: var(--adm-text) !important;
+    opacity: 0.75 !important;
+}
+
+.alert {
+    border-radius: 10px !important;
+    border: 1px solid var(--adm-border) !important;
+}
+
+.alert-info {
+    background-color: rgba(59, 130, 246, 0.14) !important;
+    border-color: rgba(59, 130, 246, 0.3) !important;
+    color: #3b82f6 !important;
+}
+
+.alert-success {
+    background-color: rgba(16, 185, 129, 0.14) !important;
+    border-color: rgba(16, 185, 129, 0.3) !important;
+    color: #10b981 !important;
+}
+
+.alert-warning {
+    background-color: rgba(245, 158, 11, 0.14) !important;
+    border-color: rgba(245, 158, 11, 0.3) !important;
+    color: #f59e0b !important;
+}
+
+.alert-danger {
+    background-color: rgba(239, 68, 68, 0.14) !important;
+    border-color: rgba(239, 68, 68, 0.3) !important;
+    color: #ef4444 !important;
+}
+
 .table {
     background-color: var(--adm-surface) !important;
     border: 1px solid var(--adm-border) !important;
@@ -128,6 +232,7 @@ body {
 .table > thead > tr > th {
     background-color: var(--adm-surface-alt) !important;
     border-bottom: 2px solid var(--adm-border) !important;
+    border-color: var(--adm-border) !important;
     color: var(--adm-primary) !important;
     font-weight: 700 !important;
     text-transform: uppercase !important;
@@ -137,22 +242,27 @@ body {
 }
 
 .table > tbody > tr > td {
+    background-color: var(--adm-surface) !important;
     border-top: 1px solid var(--adm-border) !important;
+    border-color: var(--adm-border) !important;
+    color: var(--adm-text) !important;
     padding: 12px !important;
     vertical-align: middle !important;
 }
 
-.table-hover > tbody > tr:hover {
+.table-striped > tbody > tr:nth-of-type(odd) > td {
+    background-color: var(--adm-surface-alt) !important;
+}
+
+.table-hover > tbody > tr:hover > td {
     background-color: var(--adm-primary-glow) !important;
 }
 
-/* ========================================================
-   BUTTONS & CONTROLS
-   ======================================================== */
 .btn-primary, .btn-success {
     background: var(--adm-primary) !important;
     border: none !important;
     border-radius: 8px !important;
+    color: #ffffff !important;
     font-weight: 600 !important;
     padding: 8px 16px !important;
     box-shadow: 0 4px 14px var(--adm-primary-glow) !important;
@@ -160,6 +270,20 @@ body {
 
 .btn-primary:hover, .btn-success:hover {
     background: var(--adm-primary-hover) !important;
+    color: #ffffff !important;
+}
+
+.btn-danger {
+    background: #dc2626 !important;
+    border: none !important;
+    border-radius: 8px !important;
+    color: #ffffff !important;
+    font-weight: 600 !important;
+    padding: 8px 16px !important;
+}
+
+.btn-danger:hover {
+    background: #b91c1c !important;
 }
 
 .btn-default {
@@ -174,9 +298,32 @@ body {
     color: var(--adm-primary) !important;
 }
 
-/* ========================================================
-   SELECT2 DROPDOWN STYLING
-   ======================================================== */
+.vx-pay-btn {
+    color: #ffffff;
+    border: 0;
+    padding: 6px 12px;
+    border-radius: 6px;
+    cursor: pointer;
+    font-weight: 600;
+    font-size: 12px;
+}
+
+.vx-pay-btn--approve {
+    background: #16a34a;
+}
+
+.vx-pay-btn--approve:hover {
+    background: #15803d;
+}
+
+.vx-pay-btn--reject {
+    background: #dc2626;
+}
+
+.vx-pay-btn--reject:hover {
+    background: #b91c1c;
+}
+
 .select2-container {
     width: 100% !important;
     position: relative !important;
@@ -244,9 +391,6 @@ body {
     color: #fff !important;
 }
 
-/* ========================================================
-   FORMS & IMAGE UPLOAD WIDGET
-   ======================================================== */
 .form-group input[type="file"] {
     background-color: var(--adm-surface-alt) !important;
     border: 1px dashed var(--adm-primary) !important;
@@ -297,7 +441,6 @@ textarea.form-control {
     color: #fff !important;
 }
 
-/* Hide empty image preview & delete checkbox on product form */
 .form-group input[type="checkbox"][name*="-delete"],
 .form-group label[for*="-delete"],
 .form-group img[src=""],
@@ -305,9 +448,6 @@ textarea.form-control {
     display: none !important;
 }
 
-/* ========================================================
-   DASHBOARD & SHARED PANELS
-   ======================================================== */
 .vx-dash {
     padding: 12px 0 36px;
 }
@@ -373,7 +513,6 @@ textarea.form-control {
     color: var(--adm-primary) !important;
 }
 
-/* KPI Grid */
 .vx-kpi-grid {
     display: grid;
     grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
@@ -441,7 +580,6 @@ textarea.form-control {
     color: #10b981;
 }
 
-/* Main Content Grid */
 .vx-main-grid {
     display: grid;
     grid-template-columns: 2fr 1fr;
@@ -578,9 +716,6 @@ textarea.form-control {
     font-size: 0.9rem;
 }
 
-/* ========================================================
-   ORDERS DETAILS ACTIONS
-   ======================================================== */
 .vx-order-actions {
     margin-top: 25px;
 }
@@ -602,9 +737,6 @@ textarea.form-control {
     margin: 0;
 }
 
-/* ========================================================
-   PAYMENTS ADMIN (LIST & DETAILS)
-   ======================================================== */
 .vitalyx-payments-admin,
 .vitalyx-payment-details {
     color: var(--adm-text);
@@ -631,15 +763,15 @@ textarea.form-control {
 
 .vitalyx-payment-details .table th {
     width: 25%;
-    background: var(--adm-surface-alt);
-    color: var(--adm-text-muted);
+    background: var(--adm-surface-alt) !important;
+    color: var(--adm-text-muted) !important;
     font-size: 12px;
     font-weight: 700;
     padding: 16px;
 }
 
 .vitalyx-payment-details .table td {
-    color: var(--adm-text);
+    color: var(--adm-text) !important;
     font-size: 13px;
     padding: 16px;
     vertical-align: middle;
