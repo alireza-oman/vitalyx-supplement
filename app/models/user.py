@@ -22,6 +22,12 @@ class User(UserMixin, db.Model):
     )
 
     orders = db.relationship("Order", back_populates="user")
+    cart = db.relationship(
+        "Cart",
+        back_populates="user",
+        uselist=False,
+        cascade="all, delete-orphan",
+    )
 
     def set_password(self, password):
         self.password_hash = generate_password_hash(password)
