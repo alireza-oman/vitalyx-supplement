@@ -1,3 +1,5 @@
+from urllib.parse import urlparse
+
 from flask import Blueprint, current_app, flash, redirect, render_template, request, url_for
 from flask_login import current_user, login_required, login_user, logout_user
 from sqlalchemy.exc import SQLAlchemyError
@@ -7,6 +9,13 @@ from app.forms import LoginForm, SignupForm
 from app.models import User
 
 auth_bp = Blueprint("auth", __name__, url_prefix="/auth")
+
+
+def _is_safe_redirect_url(target):
+    if not target or "\\" in target:
+        return False
+    parsed = urlparse(target)
+    return not parsed.scheme and not parsed.netloc and target.startswith("/")
 
 
 @auth_bp.route("/signup", methods=["GET", "POST"])
@@ -66,7 +75,7 @@ def login():
             next_page = request.args.get("next")
             flash("You are now logged in!", "success")
 
-            if next_page and next_page.startswith("/") and not next_page.startswith("//"):
+            if _is_safe_redirect_url(next_page):
                 return redirect(next_page)
 
             return redirect(url_for("main.home"))
