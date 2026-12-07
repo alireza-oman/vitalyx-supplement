@@ -1,25 +1,24 @@
 import datetime
 import os
 import uuid
+from decimal import Decimal
+from urllib.parse import urlparse
 
 from flask import current_app, flash, redirect, request, url_for
-from flask_admin import expose
+from flask_admin import AdminIndexView, expose
 from flask_admin.contrib.sqla import ModelView
 from flask_admin.form.upload import ImageUploadField
 from flask_login import current_user
 from flask_wtf.csrf import generate_csrf
 from markupsafe import Markup, escape
+from sqlalchemy import func
 from sqlalchemy.exc import SQLAlchemyError
+from sqlalchemy.orm import joinedload
 from werkzeug.utils import secure_filename
-from wtforms import TextAreaField
+from wtforms import TextAreaField, ValidationError
 
 from app.extensions import db
-from app.models import Order, Payment, Product
-
-
-# -------------------------------------------------------------------
-# Upload settings
-# -------------------------------------------------------------------
+from app.models import Order, Payment, Product, User
 
 PRODUCT_UPLOAD_PATH = os.path.abspath(
     os.path.join(
@@ -35,20 +34,85 @@ os.makedirs(PRODUCT_UPLOAD_PATH, exist_ok=True)
 
 
 def secure_image_name(obj, file_data):
-    """Create a random filename while keeping the original extension."""
     original_name = secure_filename(file_data.filename or "")
     extension = os.path.splitext(original_name)[1].lower()
-
     return f"{uuid.uuid4().hex}{extension}"
 
 
-# -------------------------------------------------------------------
-# Shared admin view
-# -------------------------------------------------------------------
+def _is_safe_referrer(target):
+    if not target or "\\" in target:
+        return False
+    parsed = urlparse(target)
+    return not parsed.netloc or parsed.netloc == request.host
+
+
+class StrictAdminIndexView(AdminIndexView):
+    def is_accessible(self):
+        return (
+            current_user.is_authenticated
+            and getattr(current_user, "is_admin", False)
+        )
+
+    def inaccessible_callback(self, name, **kwargs):
+        if not current_user.is_authenticated:
+            return redirect(url_for("auth.login", next=request.url))
+        return redirect(url_for("main.home"))
+
+    @expose("/")
+    def index(self):
+        total_revenue = (
+            db.session.query(func.coalesce(func.sum(Order.total_amount), 0))
+            .filter(
+                Order.payment_status == "paid",
+                Order.status != "rejected",
+            )
+            .scalar()
+        ) or Decimal("0.00")
+
+        total_orders = Order.query.count()
+        pending_orders = Order.query.filter(
+            Order.status.in_(["awaiting_payment", "pending_review", "pending"])
+        ).count()
+
+        pending_payments_count = Payment.query.filter_by(status="pending").count()
+        total_products = Product.query.count()
+        total_users = User.query.count()
+
+        recent_orders = (
+            Order.query.options(joinedload(Order.user))
+            .order_by(Order.created_at.desc())
+            .limit(6)
+            .all()
+        )
+        pending_payments = (
+            Payment.query.options(joinedload(Payment.order))
+            .filter_by(status="pending")
+            .order_by(Payment.created_at.desc())
+            .limit(5)
+            .all()
+        )
+        low_stock_products = (
+            Product.query.filter(Product.stock <= 5)
+            .order_by(Product.stock.asc())
+            .limit(5)
+            .all()
+        )
+
+        return self.render(
+            "admin/dashboard.html",
+            total_revenue=total_revenue,
+            total_orders=total_orders,
+            pending_orders=pending_orders,
+            pending_payments_count=pending_payments_count,
+            total_products=total_products,
+            total_users=total_users,
+            recent_orders=recent_orders,
+            pending_payments=pending_payments,
+            low_stock_products=low_stock_products,
+        )
+
 
 class SecureModelView(ModelView):
-    """Only authenticated admin users can access these views."""
-
     page_size = 20
 
     def is_accessible(self):
@@ -60,13 +124,8 @@ class SecureModelView(ModelView):
     def inaccessible_callback(self, name, **kwargs):
         if not current_user.is_authenticated:
             return redirect(url_for("auth.login", next=request.url))
-
         return redirect(url_for("main.home"))
 
-
-# -------------------------------------------------------------------
-# User
-# -------------------------------------------------------------------
 
 class UserAdminView(SecureModelView):
     can_create = False
@@ -77,42 +136,39 @@ class UserAdminView(SecureModelView):
     column_filters = ["is_admin", "created_at"]
     column_editable_list = ["is_admin"]
     column_exclude_list = ["password_hash"]
+    column_details_list = ["id", "username", "email", "is_admin", "created_at"]
     form_columns = ["username", "email", "is_admin"]
     column_default_sort = ("created_at", True)
 
+    def on_model_change(self, form, model, is_created):
+        if not is_created and model.id == current_user.id and not model.is_admin:
+            raise ValidationError("You cannot remove admin privileges from your own account.")
 
-# -------------------------------------------------------------------
-# Category
-# -------------------------------------------------------------------
+    def on_model_delete(self, model):
+        if model.id == current_user.id:
+            raise ValidationError("You cannot delete your own admin account.")
+
 
 class CategoryAdminView(SecureModelView):
     column_list = ["name", "slug", "is_active", "created_at"]
-
     column_editable_list = ["name", "is_active"]
     column_searchable_list = ["name", "slug"]
     column_filters = ["is_active"]
+    column_default_sort = ("created_at", True)
 
     form_columns = ["name", "slug", "description", "is_active"]
     form_overrides = {"description": TextAreaField}
 
 
-# -------------------------------------------------------------------
-# Product
-# -------------------------------------------------------------------
-
 def format_product_image(view, context, product, name):
-    """Show a small product image in the admin table."""
-
     if product.image and product.image.startswith(("http://", "https://")):
         image_url = product.image
-
     elif product.image:
         filename = os.path.basename(product.image)
         image_url = url_for(
             "static",
             filename=f"uploads/products/{filename}",
         )
-
     else:
         image_url = url_for(
             "static",
@@ -143,6 +199,7 @@ class ProductAdminView(SecureModelView):
     column_editable_list = ["price", "stock", "is_active"]
     column_searchable_list = ["name", "slug", "brand"]
     column_filters = ["is_active", "brand", "price", "stock", "category"]
+    column_sortable_list = ["name", "brand", "price", "stock", "is_active", "created_at"]
 
     form_columns = [
         "name",
@@ -179,10 +236,6 @@ class ProductAdminView(SecureModelView):
     column_default_sort = ("created_at", True)
 
 
-# -------------------------------------------------------------------
-# Order formatting helpers
-# -------------------------------------------------------------------
-
 def format_order_customer(view, context, order, name):
     if not order.user:
         return "Unknown Customer"
@@ -194,8 +247,6 @@ def format_order_customer(view, context, order, name):
 
 
 def format_order_items(view, context, order, name):
-    """Show the ordered products and their prices on the order details page."""
-
     if not order.items:
         return "No items found."
 
@@ -224,14 +275,81 @@ def format_order_items(view, context, order, name):
     return Markup("").join(rows)
 
 
-# -------------------------------------------------------------------
-# Order
-# -------------------------------------------------------------------
+def format_order_payments(view, context, order, name):
+    if not order.payments:
+        return "No payment receipts submitted yet."
+
+    csrf_token = generate_csrf()
+    rows = []
+
+    for pay in sorted(order.payments, key=lambda p: p.created_at, reverse=True):
+        receipt_url = get_payment_receipt_url(pay)
+        payment_detail_url = url_for("payment.details_view", id=pay.id)
+        status = (pay.status or "pending").lower()
+
+        receipt_link = (
+            Markup(
+                '<a href="{}" target="_blank" rel="noopener noreferrer" style="margin-right:12px;">View Receipt</a>'
+            ).format(escape(receipt_url))
+            if receipt_url
+            else ""
+        )
+
+        action_forms = Markup("")
+        if status == "pending":
+            approve_url = url_for("payment.approve_payment", payment_id=pay.id)
+            reject_url = url_for("payment.reject_payment", payment_id=pay.id)
+            action_forms = Markup(
+                """
+                <div style="display:flex;gap:8px;margin-top:8px;flex-wrap:wrap;">
+                    <form method="POST" action="{}" data-confirm="Approve this payment receipt?">
+                        <input type="hidden" name="csrf_token" value="{}">
+                        <button type="submit" class="btn btn-success btn-xs">Approve Payment</button>
+                    </form>
+                    <form method="POST" action="{}" data-confirm="Reject this payment receipt?">
+                        <input type="hidden" name="csrf_token" value="{}">
+                        <button type="submit" class="btn btn-danger btn-xs">Reject Payment</button>
+                    </form>
+                </div>
+                """
+            ).format(approve_url, csrf_token, reject_url, csrf_token)
+
+        rows.append(
+            Markup(
+                """
+                <div style="margin-bottom:12px;padding:12px;border-radius:8px;
+                            border:1px solid var(--adm-border, #e8e8e8);
+                            background:var(--adm-surface-alt, #f8f9fa);">
+                    <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
+                        <strong>Ref: {}</strong>
+                        <span class="payment-status payment-status--{}">{}</span>
+                    </div>
+                    <div style="margin-top:4px;font-size:12.5px;">Amount: ${:,.2f}</div>
+                    <div style="margin-top:6px;font-size:12.5px;">
+                        {}
+                        <a href="{}">Payment #{} Details</a>
+                    </div>
+                    {}
+                </div>
+                """
+            ).format(
+                escape(pay.tracking_number),
+                escape(status),
+                escape(status.title()),
+                pay.amount,
+                receipt_link,
+                escape(payment_detail_url),
+                pay.id,
+                action_forms,
+            )
+        )
+
+    return Markup("").join(rows)
+
 
 class OrderAdminView(SecureModelView):
     details_template = "admin/orders/details.html"
 
-    # Orders are created by customers, not by admins in this screen.
     can_create = False
     can_edit = False
     can_delete = False
@@ -253,6 +371,7 @@ class OrderAdminView(SecureModelView):
         "payment_status": "Payment Status",
         "total_amount": "Total Amount",
         "created_at": "Created At",
+        "payments": "Submitted Payments",
     }
 
     column_formatters = {
@@ -296,17 +415,18 @@ class OrderAdminView(SecureModelView):
         "created_at",
         "updated_at",
         "items",
+        "payments",
     ]
 
     column_formatters_detail = {
         "user": format_order_customer,
         "items": format_order_items,
+        "payments": format_order_payments,
     }
 
     column_default_sort = ("created_at", True)
 
     def _get_order(self, order_id):
-        """Load an order with row-level locking where supported."""
         return (
             Order.query
             .filter_by(id=order_id)
@@ -324,12 +444,10 @@ class OrderAdminView(SecureModelView):
 
     def _show_database_error(self, message, order_id):
         db.session.rollback()
-
         current_app.logger.exception(
             "Order admin action failed for order %s.",
             order_id,
         )
-
         flash(message, "danger")
         return redirect(self._order_details_url(order_id))
 
@@ -354,9 +472,7 @@ class OrderAdminView(SecureModelView):
         try:
             order.status = "awaiting_payment"
             db.session.commit()
-
-            flash("Order approved. It is now awaiting payment.", "success")
-
+            flash("Order moved to awaiting payment.", "success")
         except SQLAlchemyError:
             return self._show_database_error(
                 "Could not approve this order. Please try again.",
@@ -410,11 +526,17 @@ class OrderAdminView(SecureModelView):
                 if product is not None:
                     product.stock += item.quantity
 
+            for payment in order.payments:
+                if payment.status == "pending":
+                    payment.status = "rejected"
+                    payment.reviewed_at = datetime.datetime.now(datetime.timezone.utc)
+
             order.status = "rejected"
+            if order.payment_status == "pending_review":
+                order.payment_status = "failed"
+
             db.session.commit()
-
-            flash("Order rejected. Product stock has been restored.", "success")
-
+            flash("Order rejected and product stock restored.", "success")
         except SQLAlchemyError:
             return self._show_database_error(
                 "Could not reject this order. Please try again.",
@@ -435,25 +557,20 @@ class OrderAdminView(SecureModelView):
 
         can_revoke = (
             order.status == "awaiting_payment"
-            and order.payment_status == "unpaid"
+            and order.payment_status in {"unpaid", "failed"}
         )
 
         if not can_revoke:
-            flash("This order's approval cannot be revoked.", "warning")
+            flash("This order's status cannot be reverted.", "warning")
             return redirect(self._order_details_url(order_id))
 
         try:
             order.status = "pending_review"
             db.session.commit()
-
-            flash(
-                "Approval revoked. The order is waiting for review again.",
-                "success",
-            )
-
+            flash("Order moved back to pending review.", "success")
         except SQLAlchemyError:
             return self._show_database_error(
-                "Could not revoke the order approval.",
+                "Could not update the order status.",
                 order_id,
             )
 
@@ -511,10 +628,6 @@ class OrderAdminView(SecureModelView):
 
         return redirect(self._order_details_url(order_id))
 
-
-# -------------------------------------------------------------------
-# Payment formatting helpers
-# -------------------------------------------------------------------
 
 def format_payment_order(view, context, payment, name):
     if payment.order:
@@ -623,11 +736,9 @@ def format_payment_status(view, context, payment, name):
         buttons.append(
             Markup(
                 """
-                <form method="POST" action="{}">
+                <form method="POST" action="{}" data-confirm="Approve this payment receipt?">
                     <input type="hidden" name="csrf_token" value="{}">
-                    <button type="submit"
-                        style="background:#16a34a;color:white;border:0;
-                        padding:6px 12px;border-radius:6px;cursor:pointer;font-weight:600;font-size:12px;">
+                    <button type="submit" class="vx-pay-btn vx-pay-btn--approve">
                         Approve
                     </button>
                 </form>
@@ -639,11 +750,9 @@ def format_payment_status(view, context, payment, name):
         buttons.append(
             Markup(
                 """
-                <form method="POST" action="{}">
+                <form method="POST" action="{}" data-confirm="Reject this payment receipt?">
                     <input type="hidden" name="csrf_token" value="{}">
-                    <button type="submit"
-                        style="background:#dc2626;color:white;border:0;
-                        padding:6px 12px;border-radius:6px;cursor:pointer;font-weight:600;font-size:12px;">
+                    <button type="submit" class="vx-pay-btn vx-pay-btn--reject">
                         Reject
                     </button>
                 </form>
@@ -658,15 +767,10 @@ def format_payment_status(view, context, payment, name):
     return badge + actions
 
 
-# -------------------------------------------------------------------
-# Payment
-# -------------------------------------------------------------------
-
 class PaymentAdminView(SecureModelView):
     list_template = "admin/payments/list.html"
     details_template = "admin/payments/details.html"
 
-    # Customers submit payments; admins review them.
     can_create = False
     can_edit = False
     can_delete = True
@@ -740,7 +844,7 @@ class PaymentAdminView(SecureModelView):
     column_default_sort = ("id", True)
 
     def _redirect_after_action(self):
-        if request.referrer:
+        if _is_safe_referrer(request.referrer):
             return redirect(request.referrer)
         return redirect(self.get_url(".index_view"))
 
@@ -785,19 +889,25 @@ class PaymentAdminView(SecureModelView):
                 status="approved",
             ).first()
 
+            pending_payment = Payment.query.filter_by(
+                order_id=order.id,
+                status="pending",
+            ).first()
+
             if approved_payment:
                 order.payment_status = "paid"
-
-                if order.status == "awaiting_payment":
+                if order.status in {"awaiting_payment", "pending_review", "pending"}:
                     order.status = "processing"
-            else:
-                order.payment_status = "unpaid"
-
+            elif pending_payment:
+                order.payment_status = "pending_review"
                 if order.status == "processing":
+                    order.status = "pending_review"
+            else:
+                order.payment_status = "failed"
+                if order.status in {"processing", "pending_review", "pending"}:
                     order.status = "awaiting_payment"
 
             db.session.commit()
-
             flash(f"Payment successfully marked as {new_status}.", "success")
 
         except SQLAlchemyError:
