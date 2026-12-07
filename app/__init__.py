@@ -4,25 +4,10 @@ from flask import Flask, render_template
 from flask_login import current_user
 from sqlalchemy import func
 
-from app.admin_panel.views import (
-    CategoryAdminView,
-    OrderAdminView,
-    PaymentAdminView,
-    ProductAdminView,
-    SecureModelView,
-)
+from app.admin_panel import setup_admin
 from app.config import DevConfig, config_options
-from app.extensions import admin, csrf, db, limiter, login_manager, migrate
-from app.models import (
-    Cart,
-    CartItem,
-    Category,
-    Order,
-    OrderItem,
-    Payment,
-    Product,
-    User,
-)
+from app.extensions import csrf, db, limiter, login_manager, migrate
+from app.models import Cart, CartItem, User
 from app.routes import (
     auth_bp,
     cart_bp,
@@ -72,14 +57,7 @@ def create_app():
     limiter.init_app(app)
     csrf.init_app(app)
 
-    admin.init_app(app)
-
-    if len(admin._views) <= 1:
-        admin.add_view(ProductAdminView(Product, db.session, name="Products"))
-        admin.add_view(CategoryAdminView(Category, db.session, name="Categories"))
-        admin.add_view(SecureModelView(User, db.session, name="Users"))
-        admin.add_view(OrderAdminView(Order, db.session, name="Orders"))
-        admin.add_view(PaymentAdminView(Payment, db.session, name="Payments"))
+    setup_admin(app)
 
     app.register_blueprint(auth_bp)
     app.register_blueprint(main_bp)
