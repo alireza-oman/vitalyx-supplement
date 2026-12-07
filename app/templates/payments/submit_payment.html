@@ -10,14 +10,12 @@
 {% endblock %}
 
 {% block content %}
-
 <div class="payment-page">
 
-    <!-- Header & Order Summary -->
     <div class="payment-header">
         <div>
             <a href="{{ url_for('orders.order_detail', order_id=order.id) }}" class="order-badge" style="text-decoration: none;">
-                &larr; Order #{{ order.id }}
+                &larr; {{ order.order_number }}
             </a>
             <h1>Submit Payment</h1>
             <p class="subtitle">Transfer the exact amount and upload your payment receipt below.</p>
@@ -28,7 +26,6 @@
         </div>
     </div>
 
-    <!-- Step 1: Bank Transfer Details -->
     <div class="bank-transfer-card">
         <div class="card-step-header">
             <span class="step-badge">Step 1</span>
@@ -38,16 +35,16 @@
         <div class="bank-details-grid">
             <div class="bank-detail-item">
                 <span class="detail-label">Bank Name</span>
-                <span class="detail-value">VITALYX Global Bank</span>
+                <span class="detail-value">{{ config.get('BANK_NAME', 'VITALYX Global Bank') }}</span>
             </div>
             <div class="bank-detail-item">
                 <span class="detail-label">Beneficiary Name</span>
-                <span class="detail-value">Vitalyx E-Commerce LLC</span>
+                <span class="detail-value">{{ config.get('BANK_ACCOUNT_HOLDER', 'Vitalyx E-Commerce LLC') }}</span>
             </div>
             <div class="bank-detail-item full-width">
                 <span class="detail-label">Card / Account Number</span>
                 <div class="copy-wrapper">
-                    <span class="detail-value mono" id="accountNumber">6037 9975 1234 5678</span>
+                    <span class="detail-value mono" id="accountNumber">{{ config.get('BANK_CARD_NUMBER', '6037 9975 1234 5678') }}</span>
                     <button type="button" class="copy-btn" onclick="copyAccountNumber(this)">
                         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                             <rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect>
@@ -60,7 +57,6 @@
         </div>
     </div>
 
-    <!-- Step 2: Form -->
     <form method="POST" enctype="multipart/form-data" id="paymentForm">
         {{ form.hidden_tag() }}
 
@@ -69,10 +65,9 @@
             <h3>Submit Receipt Details</h3>
         </div>
 
-        <!-- Tracking Number -->
         <div class="form-group">
             {{ form.tracking_number.label(class="form-label") }}
-            {{ form.tracking_number(class="form-input", placeholder="e.g. TRX-9841205832") }}
+            {{ form.tracking_number(class="form-input", placeholder="e.g. TRX-9841205832", autocomplete="off") }}
             <p class="help-text">
                 Enter the transaction reference or tracking number shown on your bank receipt.
             </p>
@@ -82,7 +77,6 @@
             {% endfor %}
         </div>
 
-        <!-- Receipt Image Upload -->
         <div class="form-group">
             {{ form.receipt_image.label(class="form-label") }}
 
@@ -97,26 +91,26 @@
                             <line x1="12" y1="3" x2="12" y2="15"></line>
                         </svg>
                     </div>
-                    <p class="upload-title">Click to upload or drag & drop</p>
-                    <p class="upload-hint">Supports JPG, PNG, WEBP (Clear photo or screenshot)</p>
+                    <p class="upload-title">Click to upload or drag &amp; drop</p>
+                    <p class="upload-hint">Supports JPG, PNG, WEBP up to 5 MB</p>
                 </div>
 
-                <!-- Image Preview -->
                 <div class="upload-preview" id="uploadPreview" style="display: none;">
                     <img id="previewImage" src="" alt="Receipt Preview">
                     <div class="preview-info">
                         <span id="fileName" class="file-name">receipt.jpg</span>
-                        <span class="change-file-badge">Click to change</span>
+                        <span class="change-file-badge">Click to change file</span>
                     </div>
                 </div>
             </div>
+
+            <p class="error-text" id="clientFileError" style="display: none;"></p>
 
             {% for error in form.receipt_image.errors %}
                 <p class="error-text">{{ error }}</p>
             {% endfor %}
         </div>
 
-        <!-- Submit Button -->
         {{ form.submit(class="submit-btn", id="submitBtn") }}
 
         <p class="security-note">
@@ -132,7 +126,6 @@
 </div>
 
 <script>
-// Copy bank card/account number to clipboard
 function copyAccountNumber(btn) {
     const rawText = document.getElementById('accountNumber').innerText.replace(/\s+/g, '');
     navigator.clipboard.writeText(rawText).then(() => {
@@ -148,30 +141,48 @@ function copyAccountNumber(btn) {
     });
 }
 
-// Handle uploaded receipt image preview
 const receiptInput = document.getElementById('receiptInput');
 const uploadZone = document.getElementById('uploadZone');
 const uploadPlaceholder = document.getElementById('uploadPlaceholder');
 const uploadPreview = document.getElementById('uploadPreview');
 const previewImage = document.getElementById('previewImage');
 const fileName = document.getElementById('fileName');
+const clientFileError = document.getElementById('clientFileError');
+const maxReceiptBytes = {{ config.get('MAX_RECEIPT_SIZE', 5242880) }};
 
 receiptInput.addEventListener('change', function() {
+    clientFileError.style.display = 'none';
+    clientFileError.textContent = '';
+
     const file = this.files[0];
-    if (file) {
-        const reader = new FileReader();
-        reader.onload = function(e) {
-            previewImage.src = e.target.result;
-            fileName.textContent = file.name;
-            uploadPlaceholder.style.display = 'none';
-            uploadPreview.style.display = 'flex';
-            uploadZone.classList.add('has-file');
-        };
-        reader.readAsDataURL(file);
+    if (!file) return;
+
+    const allowedTypes = ['image/jpeg', 'image/png', 'image/webp'];
+    if (!allowedTypes.includes(file.type)) {
+        clientFileError.textContent = 'Only JPG, PNG, or WEBP image files are allowed.';
+        clientFileError.style.display = 'block';
+        this.value = '';
+        return;
     }
+
+    if (file.size > maxReceiptBytes) {
+        clientFileError.textContent = 'Receipt image must be smaller than 5 MB.';
+        clientFileError.style.display = 'block';
+        this.value = '';
+        return;
+    }
+
+    const reader = new FileReader();
+    reader.onload = function(e) {
+        previewImage.src = e.target.result;
+        fileName.textContent = file.name;
+        uploadPlaceholder.style.display = 'none';
+        uploadPreview.style.display = 'flex';
+        uploadZone.classList.add('has-file');
+    };
+    reader.readAsDataURL(file);
 });
 
-// Drag & Drop visual feedback
 ['dragenter', 'dragover'].forEach(eventName => {
     uploadZone.addEventListener(eventName, () => uploadZone.classList.add('dragover'), false);
 });
@@ -179,7 +190,6 @@ receiptInput.addEventListener('change', function() {
     uploadZone.addEventListener(eventName, () => uploadZone.classList.remove('dragover'), false);
 });
 
-// Prevent multiple form submissions
 document.getElementById('paymentForm').addEventListener('submit', function() {
     const btn = document.getElementById('submitBtn');
     btn.value = 'Submitting...';
@@ -187,5 +197,4 @@ document.getElementById('paymentForm').addEventListener('submit', function() {
     btn.style.pointerEvents = 'none';
 });
 </script>
-
 {% endblock %}
