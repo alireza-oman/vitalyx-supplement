@@ -9,22 +9,22 @@ def _get_database_url():
 
 
 class Config:
-    # Security
-    SECRET_KEY = os.environ.get("SECRET_KEY", "secret-key")
+    SECRET_KEY = os.environ.get("SECRET_KEY", "dev-secret-key-change-me")
 
-    # Database
     SQLALCHEMY_DATABASE_URI = _get_database_url()
     SQLALCHEMY_TRACK_MODIFICATIONS = False
 
-    # Forms & Requests
     WTF_CSRF_ENABLED = True
-    MAX_CONTENT_LENGTH = 16 * 1024 * 1024  # 16 MB
+    MAX_CONTENT_LENGTH = 16 * 1024 * 1024
 
-    # Session & Cookies
     SESSION_COOKIE_HTTPONLY = True
     SESSION_COOKIE_SAMESITE = "Lax"
 
     RATELIMIT_STORAGE_URI = "memory://"
+
+    @classmethod
+    def init_app(cls, app):
+        pass
 
 
 class DevConfig(Config):
@@ -35,6 +35,12 @@ class ProdConfig(Config):
     DEBUG = False
     SESSION_COOKIE_SECURE = True
     REMEMBER_COOKIE_SECURE = True
+
+    @classmethod
+    def init_app(cls, app):
+        secret = os.environ.get("SECRET_KEY")
+        if not secret or secret == "dev-secret-key-change-me":
+            raise RuntimeError("SECRET_KEY environment variable must be set in production.")
 
 
 config_options = {
