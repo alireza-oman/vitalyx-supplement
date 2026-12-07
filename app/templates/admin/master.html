@@ -1,14 +1,17 @@
 {% extends 'admin/base.html' %}
 
 {% block head_css %}
+    <script>
+        (function () {
+            var savedTheme = localStorage.getItem('vitalyx_admin_theme') || 'dark';
+            document.documentElement.setAttribute('data-theme', savedTheme);
+        })();
+    </script>
     {{ super() }}
-    <!-- Fonts & Icons -->
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
     <link href='https://unpkg.com/boxicons@2.1.4/css/boxicons.min.css' rel='stylesheet'>
-
-    <!-- Custom Admin Theme CSS -->
     <link rel="stylesheet" href="{{ url_for('static', filename='css/admin_theme.css') }}">
 {% endblock %}
 
@@ -20,14 +23,13 @@
 
 {% block access_control %}
     <ul class="nav navbar-nav navbar-right admin-top-actions">
-        <!-- Theme Toggle Button -->
         <li>
             <button id="admin-theme-toggle" class="admin-theme-btn" type="button" title="Toggle Theme">
                 <i class='bx bx-moon' id="admin-theme-icon"></i>
             </button>
         </li>
         <li>
-            <a href="{{ url_for('main.home') }}" target="_blank" class="nav-store-link">
+            <a href="{{ url_for('main.home') }}" target="_blank" rel="noopener noreferrer" class="nav-store-link">
                 <i class='bx bx-store-alt'></i> View Store
             </a>
         </li>
@@ -41,6 +43,5 @@
 
 {% block tail_js %}
     {{ super() }}
-    <!-- Admin Theme Switcher Script -->
     <script src="{{ url_for('static', filename='js/admin.js') }}"></script>
 {% endblock %}
