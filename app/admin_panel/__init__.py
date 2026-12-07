@@ -3,6 +3,7 @@ from app.admin_panel.views import (
     OrderAdminView,
     PaymentAdminView,
     ProductAdminView,
+    StrictAdminIndexView,
     UserAdminView,
 )
 from app.extensions import admin, db
@@ -10,6 +11,15 @@ from app.models import Category, Order, Payment, Product, User
 
 
 def setup_admin(app):
+    index_view = StrictAdminIndexView(name="Dashboard", url="/admin")
+    admin.index_view = index_view
+    admin.base_template = "admin/master.html"
+
+    if admin._views:
+        admin._views[0] = index_view
+    else:
+        admin._views.append(index_view)
+
     admin.init_app(app)
 
     if len(admin._views) <= 1:
