@@ -3,5 +3,53 @@
 {% block body %}
 <div class="vitalyx-payment-details">
     {{ super() }}
+
+    <div class="vx-panel vx-order-actions">
+        <div class="vx-panel-head">
+            <h3><i class='bx bx-check-shield'></i> Payment Verification</h3>
+        </div>
+
+        <div class="vx-panel-body">
+            {% if model.status == "pending" %}
+                <p class="vx-order-hint">
+                    Verify the transaction reference number and receipt image before approving.
+                </p>
+
+                <div class="vx-action-group">
+                    <form
+                        method="POST"
+                        action="{{ admin_view.get_url('.approve_payment', payment_id=model.id) }}"
+                        class="vx-inline-form"
+                        data-confirm="Approve this payment and mark the order as paid?"
+                    >
+                        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                        <button type="submit" class="btn btn-success">
+                            Approve Payment
+                        </button>
+                    </form>
+
+                    <form
+                        method="POST"
+                        action="{{ admin_view.get_url('.reject_payment', payment_id=model.id) }}"
+                        class="vx-inline-form"
+                        data-confirm="Reject this payment receipt?"
+                    >
+                        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                        <button type="submit" class="btn btn-danger">
+                            Reject Payment
+                        </button>
+                    </form>
+                </div>
+            {% elif model.status == "approved" %}
+                <div class="alert alert-success">
+                    This payment has been approved and verified.
+                </div>
+            {% elif model.status == "rejected" %}
+                <div class="alert alert-danger">
+                    This payment receipt was rejected.
+                </div>
+            {% endif %}
+        </div>
+    </div>
 </div>
 {% endblock %}
