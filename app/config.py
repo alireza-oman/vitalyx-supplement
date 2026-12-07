@@ -16,11 +16,16 @@ class Config:
 
     WTF_CSRF_ENABLED = True
     MAX_CONTENT_LENGTH = 16 * 1024 * 1024
+    MAX_RECEIPT_SIZE = 5 * 1024 * 1024
 
     SESSION_COOKIE_HTTPONLY = True
     SESSION_COOKIE_SAMESITE = "Lax"
 
     RATELIMIT_STORAGE_URI = "memory://"
+
+    BANK_NAME = os.environ.get("BANK_NAME", "VITALYX Global Bank")
+    BANK_ACCOUNT_HOLDER = os.environ.get("BANK_ACCOUNT_HOLDER", "Vitalyx E-Commerce LLC")
+    BANK_CARD_NUMBER = os.environ.get("BANK_CARD_NUMBER", "6037 9975 1234 5678")
 
     @classmethod
     def init_app(cls, app):
