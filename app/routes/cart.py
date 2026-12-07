@@ -3,6 +3,7 @@ from urllib.parse import urlparse
 from flask import Blueprint, current_app, flash, redirect, render_template, request, url_for
 from flask_login import current_user, login_required
 from sqlalchemy.exc import SQLAlchemyError
+from sqlalchemy.orm import joinedload
 
 from app.extensions import db
 from app.models import Cart, CartItem, Product
@@ -11,20 +12,22 @@ cart_bp = Blueprint("cart", __name__, url_prefix="/cart")
 
 
 def _redirect_back(fallback_endpoint, **kwargs):
-    """Redirect back to the referring page if it belongs to the same host."""
     referrer = request.referrer
-    if referrer:
+    if referrer and "\\" not in referrer:
         parsed_ref = urlparse(referrer)
         if not parsed_ref.netloc or parsed_ref.netloc == request.host:
             return redirect(referrer)
     return redirect(url_for(fallback_endpoint, **kwargs))
 
 
-# Display the user's shopping cart
 @cart_bp.route("/all")
 @login_required
 def all_cart():
-    user_cart = Cart.query.filter_by(user_id=current_user.id).first()
+    user_cart = (
+        Cart.query.options(joinedload(Cart.items).joinedload(CartItem.product))
+        .filter_by(user_id=current_user.id)
+        .first()
+    )
     cart_items = user_cart.items if user_cart else []
 
     return render_template(
@@ -33,11 +36,10 @@ def all_cart():
     )
 
 
-# Add a product to the shopping cart
 @cart_bp.route("/add/<int:product_id>", methods=["POST"])
 @login_required
 def add_cart(product_id):
-    product = Product.query.get_or_404(product_id)
+    product = db.get_or_404(Product, product_id)
 
     if not product.is_active:
         flash("This product is not available.", "danger")
@@ -106,7 +108,6 @@ def add_cart(product_id):
     return _redirect_back("main.product_detail", slug=product.slug)
 
 
-# Update the quantity of an existing cart item
 @cart_bp.route("/update_quantity/<int:item_id>", methods=["POST"])
 @login_required
 def update_quantity(item_id):
@@ -153,7 +154,6 @@ def update_quantity(item_id):
     return redirect(url_for("cart.all_cart"))
 
 
-# Remove an item from the shopping cart
 @cart_bp.route("/delete/<int:item_id>", methods=["POST"])
 @login_required
 def delete_cart(item_id):
