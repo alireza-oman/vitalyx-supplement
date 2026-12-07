@@ -10,14 +10,14 @@ class OrderItem(db.Model):
 
     order_id = db.Column(
         db.Integer,
-        db.ForeignKey("orders.id"),
+        db.ForeignKey("orders.id", ondelete="CASCADE"),
         nullable=False,
         index=True,
     )
 
     product_id = db.Column(
         db.Integer,
-        db.ForeignKey("products.id"),
+        db.ForeignKey("products.id", ondelete="SET NULL"),
         nullable=True,
     )
 
