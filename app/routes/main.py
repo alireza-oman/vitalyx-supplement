@@ -1,4 +1,5 @@
-from flask import Blueprint, abort, render_template, request
+from flask import Blueprint, render_template, request
+from sqlalchemy.orm import joinedload
 
 from app.models import Category, Product
 
@@ -15,7 +16,9 @@ def home():
         .all()
     )
 
-    product_query = Product.query.filter_by(is_active=True)
+    product_query = Product.query.options(joinedload(Product.category)).filter_by(
+        is_active=True
+    )
 
     if selected_category:
         product_query = product_query.join(Category).filter(
@@ -35,17 +38,13 @@ def home():
 
 @main_bp.route("/product/<slug>")
 def product_detail(slug):
-    product = Product.query.filter_by(
-        slug=slug,
-        is_active=True,
-    ).first_or_404()
+    product = (
+        Product.query.options(joinedload(Product.category))
+        .filter_by(slug=slug, is_active=True)
+        .first_or_404()
+    )
 
     return render_template(
         "product_detail.html",
         product=product,
     )
-
-
-@main_bp.route("/test")
-def test():
-    abort(403)
