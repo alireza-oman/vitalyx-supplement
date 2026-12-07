@@ -14,24 +14,22 @@
                 and model.payment_status != "paid" %}
 
                 <p class="vx-order-hint">
-                    Review this order and choose an action.
+                    Review the submitted payment receipt above or manage this order's status below.
                 </p>
 
                 <div class="vx-action-group">
-                    <!-- Approve -->
                     <form
                         method="POST"
                         action="{{ admin_view.get_url('.approve_order', order_id=model.id) }}"
                         class="vx-inline-form"
-                        data-confirm="Are you sure you want to approve this order?"
+                        data-confirm="Move this order back to awaiting payment?"
                     >
                         <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-                        <button type="submit" class="btn btn-success">
-                            Approve Order
+                        <button type="submit" class="btn btn-primary">
+                            Set Awaiting Payment
                         </button>
                     </form>
 
-                    <!-- Reject -->
                     <form
                         method="POST"
                         action="{{ admin_view.get_url('.reject_order', order_id=model.id) }}"
@@ -46,32 +44,18 @@
                 </div>
 
             {% elif model.status == "awaiting_payment"
-                and model.payment_status == "unpaid" %}
+                and model.payment_status != "paid" %}
 
                 <div class="alert alert-info">
-                    This order has been approved and is awaiting customer payment.
+                    This order is awaiting customer payment.
                 </div>
 
                 <div class="vx-action-group">
-                    <!-- Revoke Approval -->
-                    <form
-                        method="POST"
-                        action="{{ admin_view.get_url('.revoke_approval', order_id=model.id) }}"
-                        class="vx-inline-form"
-                        data-confirm="Revoke approval for this order?"
-                    >
-                        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-                        <button type="submit" class="btn btn-warning">
-                            Revoke Approval
-                        </button>
-                    </form>
-
-                    <!-- Reject Approved Order -->
                     <form
                         method="POST"
                         action="{{ admin_view.get_url('.reject_order', order_id=model.id) }}"
                         class="vx-inline-form"
-                        data-confirm="Reject this approved order? Stock will be restored."
+                        data-confirm="Reject this unpaid order? Stock will be restored."
                     >
                         <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                         <button type="submit" class="btn btn-danger">
@@ -86,7 +70,6 @@
                     Payment is verified. This order is ready to be packed and shipped.
                 </div>
 
-                <!-- Mark as Shipped -->
                 <form
                     method="POST"
                     action="{{ admin_view.get_url('.ship_order', order_id=model.id) }}"
@@ -105,7 +88,6 @@
                     This order is currently in transit (Shipped).
                 </div>
 
-                <!-- Mark as Delivered -->
                 <form
                     method="POST"
                     action="{{ admin_view.get_url('.deliver_order', order_id=model.id) }}"
