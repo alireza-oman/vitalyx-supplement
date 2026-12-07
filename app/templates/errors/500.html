@@ -1,0 +1,20 @@
+{% extends "errors/error_base.html" %}
+
+{% block title %}500 — Internal Server Error | VITALYX{% endblock %}
+
+{% block error_label %}INTERNAL SERVER ERROR{% endblock %}
+
+{% block error_code %}500{% endblock %}
+{% block error_number %}500{% endblock %}
+
+{% block error_title_start %}Something went{% endblock %}
+{% block error_title_end %}off track.{% endblock %}
+
+{% block error_description %}
+An unexpected error occurred on our server while processing your request.
+Please try again in a few moments.
+{% endblock %}
+
+{% block error_note %}
+Our engineering team is keeping things running smoothly.
+{% endblock %}
